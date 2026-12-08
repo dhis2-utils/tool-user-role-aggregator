@@ -122,7 +122,7 @@ export const ManageabilityReport = ({
                     )}
 
                     <h3 className={styles.listTitle}>
-                        {i18n.t('Can manage ({{n}})', {
+                        {i18n.t('Can manage roles ({{n}})', {
                             n: report.manageable.length,
                         })}
                     </h3>
@@ -142,7 +142,7 @@ export const ManageabilityReport = ({
                     )}
 
                     <h3 className={styles.listTitle}>
-                        {i18n.t('Cannot manage ({{n}})', {
+                        {i18n.t('Cannot manage roles ({{n}})', {
                             n: report.blocked.length,
                         })}
                     </h3>

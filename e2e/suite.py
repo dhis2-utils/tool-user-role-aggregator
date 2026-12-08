@@ -64,7 +64,7 @@ SPECIAL_NAME_SUFFIX = "Maps & Reports / <PNC>"
 GRANT_OWN_ROLES_SETTING = "keyCanGrantOwnUserAuthorityGroups"
 # The server's limit on a user role description.
 DESCRIPTION_MAX_LENGTH = 255
-# "missing 3: ..." in a Cannot manage entry.
+# "missing 3: ..." in a Cannot manage roles entry.
 MISSING_COUNT = re.compile(r"\bmissing (\d+):")
 
 

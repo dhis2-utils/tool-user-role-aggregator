@@ -50,9 +50,9 @@ A user administers other users with the authorities of all their roles together.
 The report shows how many roles and authorities were combined, and then one of these results:
 
 - **Cannot administer users**: none of the roles gives an authority to administer users. The combination cannot manage anybody, whatever its other authorities are.
-- **Can administer users, via** an authority: a **Can manage** list with the roles that the combination can manage, and a **Cannot manage** list with the other roles. For each role in **Cannot manage**, the report shows the authorities that are missing. The roles that miss the fewest authorities come first.
+- **Can administer users, via** an authority: a **Can manage roles** list with the roles that the combination can manage, and a **Cannot manage roles** list with the other roles. For each role in **Cannot manage roles**, the report shows the authorities that are missing. The roles that miss the fewest authorities come first.
 
-When the system does not let users grant their own user roles, the roles in the combination are in **Cannot manage**, with the reason **own role**. The same applies to the roles of a user that you look up.
+When the system does not let users grant their own user roles, the roles in the combination are in **Cannot manage roles**, with the reason **own role**. The same applies to the roles of a user that you look up.
 
 The roles you choose are saved in the page address, so you can bookmark a check or send it as a link.
 
