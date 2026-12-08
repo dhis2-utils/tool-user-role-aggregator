@@ -1,12 +1,14 @@
 import i18n from '@dhis2/d2-i18n'
-import { Button, NoticeBox } from '@dhis2/ui'
+import { Button, CircularLoader, NoticeBox } from '@dhis2/ui'
 import React, { useMemo, useState } from 'react'
 import styles from './ManageabilityReport.module.css'
 import {
     AUTHORITY_USER_ADD,
     AUTHORITY_USER_ADD_IN_GROUP,
     manageabilityReport,
+    ungrantableOwnRoleIds,
 } from '@/domain/userRole'
+import { useCanGrantOwnRoles } from '@/hooks/useCanGrantOwnRoles'
 import type { SystemAuthority, UserRole } from '@/types/userRole'
 import { AUTHORITY_ALL } from '@/types/userRole'
 
@@ -29,8 +31,8 @@ const administeringAuthority = (authorities: ReadonlySet<string>): string => {
 interface ManageabilityReportProps {
     /** The subject's combined authorities. */
     authorities: ReadonlySet<string>
-    /** How many roles the authorities were aggregated from. */
-    roleCount: number
+    /** The ids of the roles the authorities were aggregated from. */
+    roleIds: string[]
     allRoles: UserRole[]
     systemAuthorities: SystemAuthority[]
 }
@@ -62,13 +64,19 @@ const MissingAuthorities = ({
 
 export const ManageabilityReport = ({
     authorities,
-    roleCount,
+    roleIds,
     allRoles,
     systemAuthorities,
 }: ManageabilityReportProps) => {
+    const { canGrantOwnRoles, isLoading, error } = useCanGrantOwnRoles()
     const report = useMemo(
-        () => manageabilityReport(authorities, allRoles),
-        [authorities, allRoles]
+        () =>
+            manageabilityReport(
+                authorities,
+                allRoles,
+                ungrantableOwnRoleIds(roleIds, canGrantOwnRoles)
+            ),
+        [authorities, allRoles, roleIds, canGrantOwnRoles]
     )
     const nameOf = useMemo(() => {
         const names = new Map(systemAuthorities.map((a) => [a.id, a.name]))
@@ -77,13 +85,24 @@ export const ManageabilityReport = ({
 
     const grantedBy = administeringAuthority(authorities)
 
+    if (isLoading) {
+        return <CircularLoader small />
+    }
+    if (error) {
+        return (
+            <NoticeBox error title={i18n.t('Error loading data')}>
+                {error.message}
+            </NoticeBox>
+        )
+    }
+
     return (
         <div className={styles.report}>
             <p className={styles.summary}>
                 {i18n.t(
                     'Roles: {{roles}} · Authorities: {{authorities}} combined',
                     {
-                        roles: roleCount,
+                        roles: roleIds.length,
                         authorities: authorities.size,
                         nsSeparator: '###',
                     }
@@ -147,15 +166,25 @@ export const ManageabilityReport = ({
                             className={styles.roleList}
                             data-test="cannot-manage-list"
                         >
-                            {report.blocked.map(({ role, missing }) => (
-                                <li key={role.id}>
-                                    {role.displayName}{' '}
-                                    <MissingAuthorities
-                                        missing={missing}
-                                        nameOf={nameOf}
-                                    />
-                                </li>
-                            ))}
+                            {report.blocked.map(
+                                ({ role, missing, ownRole }) => (
+                                    <li key={role.id}>
+                                        {role.displayName}{' '}
+                                        {ownRole ? (
+                                            <span className={styles.missing}>
+                                                {i18n.t(
+                                                    'own role, and this system does not let users grant roles they hold'
+                                                )}
+                                            </span>
+                                        ) : (
+                                            <MissingAuthorities
+                                                missing={missing}
+                                                nameOf={nameOf}
+                                            />
+                                        )}
+                                    </li>
+                                )
+                            )}
                         </ul>
                     ) : (
                         <p className={styles.emptyText}>

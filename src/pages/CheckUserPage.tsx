@@ -92,6 +92,10 @@ export const CheckUserPage = () => {
         () => aggregateAuthorities(selectedUser?.userRoles ?? []),
         [selectedUser]
     )
+    const userRoleIds = useMemo(
+        () => (selectedUser?.userRoles ?? []).map((role) => role.id),
+        [selectedUser]
+    )
 
     if (isLoadingRoles || isLoadingAuthorities) {
         return (
@@ -167,7 +171,7 @@ export const CheckUserPage = () => {
                     </ul>
                     <ManageabilityReport
                         authorities={userAuthorities}
-                        roleCount={selectedUser.userRoles.length}
+                        roleIds={userRoleIds}
                         allRoles={userRoles}
                         systemAuthorities={systemAuthorities}
                     />

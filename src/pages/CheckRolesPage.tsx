@@ -142,7 +142,7 @@ export const CheckRolesPage = () => {
             ) : (
                 <ManageabilityReport
                     authorities={combinedAuthorities}
-                    roleCount={selectedRoles.length}
+                    roleIds={selectedIds}
                     allRoles={userRoles}
                     systemAuthorities={systemAuthorities}
                 />

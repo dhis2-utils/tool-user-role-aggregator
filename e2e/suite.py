@@ -57,6 +57,11 @@ DEFAULT_AUTHORITIES = {"F_USER_ADD", "F_USER_DELETE", "M_dhis-web-user", "F_USER
 USER_ADMIN_AUTHORITIES = {"ALL", "F_USER_ADD", "F_USER_ADD_WITHIN_MANAGED_GROUP"}
 # Characters i18next would escape; the mapper role's name carries them.
 SPECIAL_NAME_SUFFIX = "Maps & Reports / <PNC>"
+# Off on a new DHIS2 database. The suite turns it off for the run, so the
+# own-role rule is tested the same way everywhere, and restores it after.
+GRANT_OWN_ROLES_SETTING = "keyCanGrantOwnUserAuthorityGroups"
+# The server's limit on a user role description.
+DESCRIPTION_MAX_LENGTH = 255
 
 
 def env(name, required=True):
@@ -92,8 +97,11 @@ class Results:
         return sum(1 for t in self.tests if t["status"] == "fail")
 
 
-def manageable(held, roles):
-    """Role names a holder of `held` may manage, per canManageRole()."""
+def manageable(held, roles, own_role_ids=()):
+    """Role names a holder of `held` may manage, per canManageRole().
+    `own_role_ids` are the holder's own roles, which DHIS2 refuses while
+    users may not grant their own roles (the suite runs with that setting
+    off; manager-server-agrees checks this rule against the server)."""
     if "ALL" in held:
         return sorted(r["displayName"] for r in roles)
     if not held & USER_ADMIN_AUTHORITIES:
@@ -101,7 +109,9 @@ def manageable(held, roles):
     return sorted(
         r["displayName"]
         for r in roles
-        if "ALL" not in (r.get("authorities") or []) and set(r.get("authorities") or []) <= held
+        if r["id"] not in own_role_ids
+        and "ALL" not in (r.get("authorities") or [])
+        and set(r.get("authorities") or []) <= held
     )
 
 
@@ -122,6 +132,7 @@ class Run:
         self.results = None
         self.seed = {}
         self.shots = 0
+        self.grant_own_setting = None
 
     # ---- setup ----
 
@@ -150,9 +161,18 @@ class Run:
         self.launch_url = app.get("launchUrl") or f"{self.base}/api/apps/{self.app_key}/index.html"
         try:
             self.state.clear_leftovers()
+            self.grant_own_setting = self.api.get(f"/api/systemSettings/{GRANT_OWN_ROLES_SETTING}").get(
+                GRANT_OWN_ROLES_SETTING
+            )
+            self.set_grant_own_roles(False)
             self.seed_metadata()
         except ApiError as err:
             raise SetupError("seed", str(err)) from err
+
+    def set_grant_own_roles(self, value):
+        status, body = self.api.request("POST", f"/api/systemSettings/{GRANT_OWN_ROLES_SETTING}", value)
+        if status != 200:
+            raise ApiError(f"POST systemSettings/{GRANT_OWN_ROLES_SETTING} returned {status}: {str(body)[:200]}")
 
     def seed_metadata(self):
         app_auth = app_authority(self.app_key)
@@ -160,6 +180,7 @@ class Run:
         if missing:
             raise ApiError(f"authorities missing on this instance: {sorted(missing)}")
         org_unit = self.api.root_org_unit() or self.create_org_unit()
+        self.seed["org_unit"] = org_unit
         self.seed["clerk"] = self.create_role("Clerk", CLERK)
         self.seed["analyst"] = self.create_role("Analyst", ANALYST)
         self.seed["mapper"] = self.create_role(SPECIAL_NAME_SUFFIX, MAPPER)
@@ -278,9 +299,30 @@ class Run:
 
         self.check_can_manage(session, role_name, "superuser-check-created-role", "clerk")
         self.update_role(session, role_name, created[0]["id"])
+        self.long_description(session)
         # Here rather than as the manager: DHIS2 leaves the searching user
         # out of a non-superuser's user search.
         self.lookup_user(session)
+
+    def long_description(self, session):
+        """Five long role names overflow the server's description limit; the
+        role must still be created, with a shortened description."""
+        r = self.results
+        session.navigate(NAV_CREATE, CREATE_HEADING)
+        role_name = f"{self.prefix} Many"
+        self.state.add("userRoles", name=role_name)
+        session.frame().locator('input[type="text"]').first.fill(role_name)
+        for key in ("clerk", "analyst", "mapper", "manager", "readonly"):
+            session.transfer_pick(0, self.seed[key]["name"])
+        session.click_button("Create role")
+        r.check("create-many-roles-succeeds", session.wait_for_alert("created successfully") is not None)
+        created = self.api.roles_named(role_name)
+        description = self.api.role(created[0]["id"]).get("description") or "" if created else ""
+        r.check(
+            "create-many-roles-description-fits",
+            0 < len(description) <= DESCRIPTION_MAX_LENGTH and "more" in description,
+            f"description={description!r}",
+        )
 
     def check_can_manage(self, session, role_name, test_id, seed_key):
         session.navigate(NAV_CHECK, CHECK_HEADING)
@@ -352,11 +394,54 @@ class Run:
 
         self.check_combination(session, [self.seed["manager"], self.seed["analyst"]], "manager-combination-admin")
         self.check_combination(session, [self.seed["clerk"]], "manager-combination-no-admin")
+        self.server_agrees(session)
+        self.update_reach(session, role_name)
         self.late_authority(session)
+
+    def server_agrees(self, session):
+        """The app's verdict for the manager's own role combination matches
+        what the server lets the manager do: assign each role to a new user."""
+        manager, clerk = self.seed["manager"], self.seed["clerk"]
+        session.navigate(NAV_CHECK, CHECK_HEADING)
+        session.transfer_pick(0, manager["name"])
+        listed = set(session.list_items(CAN_MANAGE_LIST))
+        user = self.seed["manager_user"]
+        as_manager = Dhis2(self.base, user["username"], user["password"])
+        verdicts = {}
+        for role in (manager, clerk):
+            uid = new_uid()
+            self.state.add("users", uid)
+            username = f"e2e_ura_{self.run_id.lower()}_by_mgr_{len(verdicts)}"
+            status, _ = as_manager.request(
+                "POST",
+                "/api/users",
+                {
+                    "id": uid,
+                    "username": username,
+                    "password": user["password"],
+                    "firstName": "E2E",
+                    "surname": f"{self.run_id} by manager",
+                    "userRoles": [{"id": role["id"]}],
+                    "organisationUnits": [{"id": self.seed["org_unit"]}],
+                    "userCredentials": {"username": username, "password": user["password"]},
+                },
+            )
+            verdicts[role["name"]] = (role["name"] in listed, status in (200, 201))
+        agree = all(app == server for app, server in verdicts.values())
+        self.results.check("manager-server-agrees", agree, f"(app, server) per role: {verdicts}")
+
+    def update_reach(self, session, own_created_role):
+        """The update page offers only admin roles whose authorities the
+        manager holds: DHIS2 2.41+ refuses to save any other."""
+        session.navigate(NAV_UPDATE, UPDATE_HEADING)
+        offered = set(session.select_options())
+        beyond = f"{self.prefix} Created"  # the superuser's role, with authorities the manager lacks
+        ok = own_created_role in offered and beyond not in offered
+        self.results.check("manager-update-offers-reachable-roles", ok, f"offered={sorted(offered)}")
 
     def check_combination(self, session, roles, test_id):
         held = set().union(*(set(role["authorities"]) for role in roles))
-        expected = manageable(held, self.api.roles())
+        expected = manageable(held, self.api.roles(), {role["id"] for role in roles})
         session.navigate(NAV_CHECK, CHECK_HEADING)
         for role in roles:
             session.transfer_pick(0, role["name"])
@@ -381,7 +466,8 @@ class Run:
         session.wait_for(
             lambda f: f.locator(CAN_MANAGE_LIST).count() > 0, 15, "the lookup report's can-manage list"
         )
-        expected = manageable(set(self.seed["manager"]["authorities"]), self.api.roles())
+        manager = self.seed["manager"]
+        expected = manageable(set(manager["authorities"]), self.api.roles(), {manager["id"]})
         listed = session.list_items(CAN_MANAGE_LIST)
         r.check("lookup-report-matches", listed == expected, f"shown={listed} expected={expected}")
 
@@ -439,9 +525,18 @@ class Run:
 
     # ---- teardown ----
 
+    def restore_setting(self):
+        if self.grant_own_setting is not None:
+            self.set_grant_own_roles(self.grant_own_setting)
+
     def clean_up(self):
         left = self.state.clean_up()
         self.results.check("cleanup-seeded-objects", not left, f"left behind: {left}")
+        try:
+            self.restore_setting()
+            self.results.check("cleanup-restore-setting", True)
+        except ApiError as err:
+            self.results.check("cleanup-restore-setting", False, str(err))
         status = self.api.uninstall_app(self.app_key)
         self.results.check("cleanup-uninstall-app", status in (200, 204), f"http {status}")
 
@@ -498,6 +593,7 @@ def main():
             run.write_results(started, error=f"{err.stage}: {err}")
         with contextlib.suppress(Exception):
             run.state.clean_up()
+            run.restore_setting()
             run.api.uninstall_app(run.app_key)
         return EXIT_ERROR
     payload = run.write_results(started)

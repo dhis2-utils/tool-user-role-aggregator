@@ -12,19 +12,34 @@ export const USERROLE_ADD_AUTHORITIES = [
     'F_USERROLE_PRIVATE_ADD',
     'F_USERROLE_PUBLIC_ADD',
 ]
+/** Longest user role name the server accepts. */
+export const ROLE_NAME_MAX_LENGTH = 230
+/** Longest user role description the server accepts. */
+export const ROLE_DESCRIPTION_MAX_LENGTH = 255
+
+const NO_ROLES: ReadonlySet<string> = new Set()
 
 /**
  * A role is manageable by someone holding `heldAuthorities` when every
  * authority of the role is included in the held set (the DHIS2 user
  * management rule: you may only manage users with equal or fewer
  * privileges than yourself).
+ *
+ * DHIS2 also refuses a role that the holder holds themselves, unless the
+ * system setting that lets users grant their own user roles
+ * (`keyCanGrantOwnUserAuthorityGroups`) is on. Pass those roles' ids as
+ * `ownRoleIds`; `ungrantableOwnRoleIds` builds the set.
  */
 export const canManageRole = (
     heldAuthorities: ReadonlySet<string>,
-    role: UserRole
+    role: UserRole,
+    ownRoleIds: ReadonlySet<string> = NO_ROLES
 ): boolean => {
     if (heldAuthorities.has(AUTHORITY_ALL)) {
         return true
+    }
+    if (ownRoleIds.has(role.id)) {
+        return false
     }
     const roleAuthorities = role.authorities ?? []
     if (roleAuthorities.includes(AUTHORITY_ALL)) {
@@ -32,6 +47,16 @@ export const canManageRole = (
     }
     return roleAuthorities.every((authority) => heldAuthorities.has(authority))
 }
+
+/**
+ * The roles that someone holding `roleIds` may not grant because they hold
+ * them: all of them when the system does not let users grant their own
+ * roles, none when it does. `canManageRole` exempts a superuser.
+ */
+export const ungrantableOwnRoleIds = (
+    roleIds: Iterable<string>,
+    canGrantOwnRoles: boolean
+): ReadonlySet<string> => (canGrantOwnRoles ? NO_ROLES : new Set(roleIds))
 
 /**
  * Whether a user holding `heldAuthorities` may grant `authorityId` — a
@@ -93,6 +118,8 @@ export const missingAuthorities = (
 export interface BlockedRole {
     role: UserRole
     missing: string[]
+    /** The holder holds this role and may not grant their own roles. */
+    ownRole: boolean
 }
 
 export interface ManageabilityReport {
@@ -111,7 +138,8 @@ export interface ManageabilityReport {
  */
 export const manageabilityReport = (
     heldAuthorities: ReadonlySet<string>,
-    allRoles: UserRole[]
+    allRoles: UserRole[],
+    ownRoleIds: ReadonlySet<string> = NO_ROLES
 ): ManageabilityReport => {
     const canAdminister = canAdministerUsers(heldAuthorities)
     const limitedToManagedGroups =
@@ -131,14 +159,37 @@ export const manageabilityReport = (
     const manageable: UserRole[] = []
     const blocked: BlockedRole[] = []
     for (const role of allRoles) {
-        if (canManageRole(heldAuthorities, role)) {
+        if (canManageRole(heldAuthorities, role, ownRoleIds)) {
             manageable.push(role)
         } else {
             blocked.push({
                 role,
                 missing: missingAuthorities(heldAuthorities, role),
+                ownRole: ownRoleIds.has(role.id),
             })
         }
     }
     return { canAdminister, limitedToManagedGroups, manageable, blocked }
+}
+
+/**
+ * `format(shown, hiddenCount)` with as many of `names` as fit in
+ * `maxLength` characters, so that a generated description never exceeds
+ * what the server accepts. Names left out are counted in `hiddenCount`.
+ */
+export const fitNameList = (
+    names: string[],
+    format: (shown: string, hiddenCount: number) => string,
+    maxLength: number = ROLE_DESCRIPTION_MAX_LENGTH
+): string => {
+    for (let count = names.length; count > 0; count -= 1) {
+        const text = format(
+            names.slice(0, count).join(', '),
+            names.length - count
+        )
+        if (text.length <= maxLength) {
+            return text
+        }
+    }
+    return format('', names.length).slice(0, maxLength)
 }

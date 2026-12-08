@@ -39,9 +39,15 @@ export const UpdateRolePage = () => {
 
     // Only roles that already administer users: the page extends what a
     // user admin role can manage, it does not make a role a user admin role.
+    // And only roles whose authorities the user holds: DHIS2 2.41 and later
+    // refuse to save any other role for a user without ALL.
     const adminRoles = useMemo(
-        () => (userRoles ?? []).filter(isUserAdminRole),
-        [userRoles]
+        () =>
+            (userRoles ?? []).filter(
+                (role) =>
+                    isUserAdminRole(role) && canManageRole(myAuthorities, role)
+            ),
+        [userRoles, myAuthorities]
     )
     const selectedRole = adminRoles.find((role) => role.id === selectedRoleId)
 
@@ -124,6 +130,13 @@ export const UpdateRolePage = () => {
                 <p className={styles.emptyText}>
                     {i18n.t(
                         'There are no user admin roles to update. Use "Create new role" to create one.'
+                    )}
+                </p>
+            )}
+            {!isSuperuser && (
+                <p className={styles.fieldHint}>
+                    {i18n.t(
+                        'Only user admin roles whose authorities you hold yourself are listed.'
                     )}
                 </p>
             )}

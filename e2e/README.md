@@ -43,13 +43,17 @@ The exit code is `0` when every test passed, `1` when a test failed, and `2` whe
 
 The suite seeds five roles and three users, with names that start with `E2E tool-user-role-aggregator` and a run id. It then runs five scenarios, each in its own browser session:
 
-- **superuser**: the create page lists the seeded roles and preselects the user-management authorities; an empty name is rejected; a created role holds exactly the authorities of the chosen roles plus the defaults; its description keeps special characters unescaped; the update page offers only user admin roles, and adding a role's authorities there merges them without losing anything; the role combination check lists what the role can manage, before and after the update, without a reload; the user lookup report for a seeded user matches the API.
+- **superuser**: the create page lists the seeded roles and preselects the user-management authorities; an empty name is rejected; a created role holds exactly the authorities of the chosen roles plus the defaults; its description keeps special characters unescaped; a role made from five roles is created with a description shortened to 255 characters; the update page offers only user admin roles, and adding a role's authorities there merges them without losing anything; the role combination check lists what the role can manage, before and after the update, without a reload; the user lookup report for a seeded user matches the API.
 - **url-sync**: on 2.42 and later, the global shell's address follows navigation in the app. Skipped on 2.41 and earlier.
-- **manager**, a user who may manage roles but is not a superuser: the create page offers exactly the roles that the user may grant; the user can create a role; the role combination check matches the API, with and without user administration; and when a chosen role gains an authority that the user does not hold before they submit, the app refuses to create the role.
+- **manager**, a user who may manage roles but is not a superuser: the create page offers exactly the roles that the user may grant; the user can create a role; the role combination check matches the API, with and without user administration; the check's verdict on the user's own roles matches what the server lets the user assign; the update page offers only user admin roles whose authorities the user holds; and when a chosen role gains an authority that the user does not hold before they submit, the app refuses to create the role.
 - **readonly**, a user who can open the app but not manage roles: the create and update pages are absent from the sidebar, and opening `#/create` directly shows the authority guard.
 - **noaccess**, a user without the app's authority: the app does not render.
 
 Every scenario also fails on a page error, or on an HTTP error from the Web API that the app did not expect.
+
+## System setting
+
+The suite turns off the system setting that lets users grant their own user roles (`keyCanGrantOwnUserAuthorityGroups`) for the run, so it tests the own-role rule the same way on every instance. It restores the setting at the end. If a run is killed, the setting stays off; that is the default of a new DHIS2 database.
 
 ## Cleanup
 
