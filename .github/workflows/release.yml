@@ -33,9 +33,8 @@ jobs:
                   fi
 
             - name: Install dependencies
-              # --ignore-scripts: dependency lifecycle scripts are not needed
-              # to build this app (verified: identical bundle assets without
-              # them) and running them would execute third-party code in CI.
+              # --ignore-scripts: dependency lifecycle scripts are not needed to
+              # build this app and running them would execute third-party code in CI.
               run: pnpm install --frozen-lockfile --ignore-scripts
 
             - name: Build

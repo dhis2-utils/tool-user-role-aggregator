@@ -4,11 +4,11 @@
 
 The User Admin Role Aggregator shows which user roles a user administrator can manage, and creates or extends roles for user administrators. It is for system administrators who set up user management in DHIS2.
 
-In DHIS2, a user can manage another user only when they hold every authority of that user's roles. A user administrator with the `ALL` authority can manage everybody. The tool applies this rule to a combination of roles, or to a user, and lists what they can and cannot manage. It can also build a role that holds all the authorities of the roles that an administrator must manage.
+In DHIS2, a user can manage another user only when they hold every authority of that user's roles. A user administrator also cannot give a role that they hold themselves, unless the system setting that lets users grant their own user roles is on. The setting is off in a new DHIS2 database. A user administrator with the `ALL` authority can manage everybody. The tool applies this rule to a combination of roles, or to a user, and lists what they can and cannot manage. It can also build a role that holds all the authorities of the roles that an administrator must manage.
 
 ## Before you start { #tool-user-role-aggregator-before-you-start }
 
-The tool runs on DHIS2 2.40 and later.
+The tool runs on DHIS2 2.41 and later.
 
 Which parts of the tool you see depends on your authorities:
 
@@ -34,7 +34,7 @@ To install it from the GitHub release:
 2. Download the `.zip` file of the newest release.
 3. In the **App Management** app, click **Upload app**, and choose the `.zip` file.
 
-<!-- VERIFY IN APP: the upload label in App Management on 2.40, 2.41, 2.42 and 2.43. -->
+<!-- VERIFY IN APP: the upload label in App Management on 2.41, 2.42 and 2.43. -->
 
 The app appears in the DHIS2 menu as **User Admin Role Aggregator**.
 
@@ -50,7 +50,9 @@ A user administers other users with the authorities of all their roles together.
 The report shows how many roles and authorities were combined, and then one of these results:
 
 - **Cannot administer users**: none of the roles gives an authority to administer users. The combination cannot manage anybody, whatever its other authorities are.
-- **Can administer users, via** an authority: a **Can manage** list with the roles that the combination can manage, and a **Cannot manage** list with the other roles. For each role in **Cannot manage**, the report shows the authorities that are missing.
+- **Can administer users, via** an authority: a **Can manage roles** list with the roles that the combination can manage, and a **Cannot manage roles** list with the other roles. For each role in **Cannot manage roles**, the report shows the authorities that are missing. The roles that miss the fewest authorities come first.
+
+When the system does not let users grant their own user roles, the roles in the combination are in **Cannot manage roles**, with the reason **own role**. The same applies to the roles of a user that you look up.
 
 The roles you choose are saved in the page address, so you can bookmark a check or send it as a link.
 
@@ -75,10 +77,10 @@ Use this task to create a new role that can manage a set of other roles. The new
 1. In the sidebar, under **Manage roles**, click **Create new role**.
 2. In **Role name**, enter a name for the role.
 3. In **User roles to manage**, choose the roles that the new role must be able to manage.
-4. Optional: in **Additional authorities**, add or remove authorities. The authorities for user management are already chosen.
+4. Optional: in **Additional authorities**, add or remove authorities. The authorities for user management are already chosen. The tool shows the number of authorities that the new role will have, and lists them.
 5. Click **Create role**.
 
-The message **User role created successfully** appears. The role description lists the roles that the new role manages.
+The message **User role created successfully** appears. The role description lists the roles that the new role manages. DHIS2 allows at most 255 characters in a description, so for a long list the description names the first roles and gives the number of the others.
 
 If the chosen roles and authorities do not let the role administer users, the warning **This role cannot administer users** appears before you click **Create role**.
 
@@ -86,7 +88,7 @@ The tool lists only the roles and authorities that you hold yourself, so you can
 
 ## Add managed roles to an existing role { #tool-user-role-aggregator-update }
 
-Use this task when a user administrator must manage more roles than before. The tool adds the authorities of the roles that you choose to an existing user admin role: a role with **Add/Update User** or **Add/Update User Within Managed Group**. Other roles are not listed. To make a user admin role, use **Create new role**.
+Use this task when a user administrator must manage more roles than before. The tool adds the authorities of the roles that you choose to an existing user admin role: a role with **Add/Update User** or **Add/Update User Within Managed Group**. Other roles are not listed. To make a user admin role, use **Create new role**. If you do not have the `ALL` authority, the tool lists only user admin roles whose authorities you hold yourself, because DHIS2 does not let you save other roles.
 
 > **Warning**
 >
@@ -94,7 +96,7 @@ Use this task when a user administrator must manage more roles than before. The 
 
 1. In the sidebar, under **Manage roles**, click **Update existing role**.
 2. In **Existing user admin role**, choose the role to change.
-3. In **Add managed roles**, choose the roles that the existing role must also be able to manage.
+3. In **Add managed roles**, choose the roles that the existing role must also be able to manage. The tool shows the number of authorities that will be added, and lists them. If the chosen roles add nothing new, you cannot click **Add authorities to role**.
 4. Click **Add authorities to role**.
 
 The message **User role updated successfully** appears.
@@ -108,6 +110,5 @@ To see what the existing role can manage now, click **Check what this role can m
 - The tool checks authorities only. A role with **Add/Update User Within Managed Group** (`F_USER_ADD_WITHIN_MANAGED_GROUP`) can manage a user only in the user groups that it manages. The tool does not check user groups, and shows the notice **Limited to managed user groups** instead.
 - The tool checks only the roles that you can see. If roles are not shared with you, they are not in the report, and **All user roles can be managed** can be wrong for those roles.
 - The tool does not remove authorities from a role. To remove an authority, use the **Users** app.
-- **Update existing role** reads the role and then saves it. If another administrator changes the same role at the same moment, one of the two changes can be lost.
 - The tool updates its list of roles at most once a minute. If roles are changed in another app, the report can be up to one minute old. Refresh the page to see the change at once.
 - A role created by the tool belongs to your user account. In DHIS2, you cannot delete a user account while it is the creator of a role.

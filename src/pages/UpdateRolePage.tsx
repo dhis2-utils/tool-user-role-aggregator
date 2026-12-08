@@ -11,9 +11,16 @@ import {
 import React, { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './UpdateRolePage.module.css'
-import { canManageRole, isUserAdminRole } from '@/domain/userRole'
+import { AuthorityList, useAuthorityNames } from '@/components/AuthorityList'
+import {
+    aggregateAuthorities,
+    canManageRole,
+    isUserAdminRole,
+    newAuthorities,
+} from '@/domain/userRole'
 import { useAddAuthoritiesToRole } from '@/hooks/useAddAuthoritiesToRole'
 import { useCurrentUserAuthorities } from '@/hooks/useCurrentUserAuthorities'
+import { useSystemAuthorities } from '@/hooks/useSystemAuthorities'
 import { useUserRoles } from '@/hooks/useUserRoles'
 
 export const UpdateRolePage = () => {
@@ -28,6 +35,12 @@ export const UpdateRolePage = () => {
         isLoading: isLoadingRoles,
         error: rolesError,
     } = useUserRoles()
+    const {
+        authorities: systemAuthorities,
+        isLoading: isLoadingAuthorities,
+        error: authoritiesError,
+    } = useSystemAuthorities()
+    const nameOf = useAuthorityNames(systemAuthorities)
 
     const [selectedRoleId, setSelectedRoleId] = useState<string>()
     const [roleIdsToAdd, setRoleIdsToAdd] = useState<string[]>([])
@@ -39,9 +52,15 @@ export const UpdateRolePage = () => {
 
     // Only roles that already administer users: the page extends what a
     // user admin role can manage, it does not make a role a user admin role.
+    // And only roles whose authorities the user holds: DHIS2 2.41 and later
+    // refuse to save any other role for a user without ALL.
     const adminRoles = useMemo(
-        () => (userRoles ?? []).filter(isUserAdminRole),
-        [userRoles]
+        () =>
+            (userRoles ?? []).filter(
+                (role) =>
+                    isUserAdminRole(role) && canManageRole(myAuthorities, role)
+            ),
+        [userRoles, myAuthorities]
     )
     const selectedRole = adminRoles.find((role) => role.id === selectedRoleId)
 
@@ -76,7 +95,22 @@ export const UpdateRolePage = () => {
         }
     }, [userRoles, selectedRole, myAuthorities])
 
-    if (isLoadingMe || isLoadingRoles) {
+    // What the update will add, from the cached roles. The hook recomputes
+    // it from fresh data when the user submits.
+    const addedAuthorities = useMemo(
+        () =>
+            newAuthorities(
+                selectedRole?.authorities ?? [],
+                aggregateAuthorities(
+                    candidateRoles.filter((role) =>
+                        roleIdsToAdd.includes(role.id)
+                    )
+                )
+            ),
+        [selectedRole, candidateRoles, roleIdsToAdd]
+    )
+
+    if (isLoadingMe || isLoadingRoles || isLoadingAuthorities) {
         return (
             <div className={styles.loadingContainer}>
                 <CircularLoader />
@@ -84,7 +118,7 @@ export const UpdateRolePage = () => {
         )
     }
 
-    const error = meError || rolesError
+    const error = meError || rolesError || authoritiesError
     if (error || !userRoles) {
         return (
             <NoticeBox error title={i18n.t('Error loading data')}>
@@ -124,6 +158,13 @@ export const UpdateRolePage = () => {
                 <p className={styles.emptyText}>
                     {i18n.t(
                         'There are no user admin roles to update. Use "Create new role" to create one.'
+                    )}
+                </p>
+            )}
+            {!isSuperuser && (
+                <p className={styles.fieldHint}>
+                    {i18n.t(
+                        'Only user admin roles whose authorities you hold yourself are listed.'
                     )}
                 </p>
             )}
@@ -188,13 +229,45 @@ export const UpdateRolePage = () => {
                                     height="280px"
                                 />
                             </div>
+                            {roleIdsToAdd.length > 0 && (
+                                <p
+                                    className={styles.preview}
+                                    data-test="authority-preview"
+                                >
+                                    {addedAuthorities.length > 0 ? (
+                                        <>
+                                            <strong>
+                                                {i18n.t(
+                                                    '{{n}} authorities will be added to {{role}}',
+                                                    {
+                                                        n: addedAuthorities.length,
+                                                        role: selectedRole.displayName,
+                                                        interpolation: {
+                                                            escapeValue: false,
+                                                        },
+                                                    }
+                                                )}
+                                            </strong>{' '}
+                                            <AuthorityList
+                                                ids={addedAuthorities}
+                                                nameOf={nameOf}
+                                            />
+                                        </>
+                                    ) : (
+                                        i18n.t(
+                                            'The selected roles add no authorities that this role does not already have.'
+                                        )
+                                    )}
+                                </p>
+                            )}
                             <ButtonStrip>
                                 <Button
                                     primary
                                     onClick={onSubmit}
                                     loading={isUpdating}
                                     disabled={
-                                        isUpdating || roleIdsToAdd.length === 0
+                                        isUpdating ||
+                                        addedAuthorities.length === 0
                                     }
                                 >
                                     {i18n.t('Add authorities to role')}

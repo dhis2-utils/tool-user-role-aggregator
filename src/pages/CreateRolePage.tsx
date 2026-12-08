@@ -12,10 +12,13 @@ import React, { useMemo } from 'react'
 import { useForm, Controller, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import styles from './CreateRolePage.module.css'
+import { AuthorityList, useAuthorityNames } from '@/components/AuthorityList'
 import {
     canAdministerUsers,
     canGrantAuthority,
     canManageRole,
+    fitNameList,
+    ROLE_NAME_MAX_LENGTH,
 } from '@/domain/userRole'
 import { useCreateUserRole } from '@/hooks/useCreateUserRole'
 import { useCurrentUserAuthorities } from '@/hooks/useCurrentUserAuthorities'
@@ -36,7 +39,16 @@ const DEFAULT_AUTHORITIES = [
 const buildSchema = () =>
     z
         .object({
-            name: z.string().min(1, i18n.t('Role name is required')),
+            name: z
+                .string()
+                .trim()
+                .min(1, i18n.t('Role name is required'))
+                .max(
+                    ROLE_NAME_MAX_LENGTH,
+                    i18n.t('Role name can have at most {{max}} characters', {
+                        max: ROLE_NAME_MAX_LENGTH,
+                    })
+                ),
             rolesToManage: z.array(z.string()),
             additionalAuthorities: z.array(z.string()),
         })
@@ -94,24 +106,41 @@ const CreateRoleForm = ({
         return new Set([...(watchedAuthorities ?? []), ...fromRoles])
     }, [manageableRoles, watchedRoles, watchedAuthorities])
     const willAdministerUsers = canAdministerUsers(resultingAuthorities)
+    const nameOf = useAuthorityNames(systemAuthorities)
 
     const onSubmit = (values: FormValues) => {
         const selectedRoles = manageableRoles.filter((role) =>
             values.rolesToManage.includes(role.id)
         )
 
+        // The server accepts at most 255 characters, so name as many roles
+        // as fit and count the rest.
+        const description = fitNameList(
+            selectedRoles.map((role) => role.displayName),
+            (roles, hidden) =>
+                hidden === 0
+                    ? i18n.t(
+                          'Admin role for managing users with roles: {{roles}}',
+                          {
+                              roles,
+                              nsSeparator: '###',
+                              interpolation: { escapeValue: false },
+                          }
+                      )
+                    : i18n.t(
+                          'Admin role for managing users with roles: {{roles}} and {{hidden}} more',
+                          {
+                              roles,
+                              hidden,
+                              nsSeparator: '###',
+                              interpolation: { escapeValue: false },
+                          }
+                      )
+        )
+
         createUserRole({
             name: values.name,
-            description: i18n.t(
-                'Admin role for managing users with roles: {{roles}}',
-                {
-                    roles: selectedRoles
-                        .map((role) => role.displayName)
-                        .join(', '),
-                    nsSeparator: '###',
-                    interpolation: { escapeValue: false },
-                }
-            ),
+            description,
             roleIdsToManage: values.rolesToManage,
             additionalAuthorities: values.additionalAuthorities,
         })
@@ -203,6 +232,21 @@ const CreateRoleForm = ({
                     </div>
                 )}
             />
+            {resultingAuthorities.size > 0 && (
+                <p className={styles.preview} data-test="authority-preview">
+                    <strong>
+                        {i18n.t('The new role will have {{n}} authorities', {
+                            n: resultingAuthorities.size,
+                        })}
+                    </strong>{' '}
+                    <AuthorityList
+                        ids={[...resultingAuthorities].sort((a, b) =>
+                            nameOf(a).localeCompare(nameOf(b))
+                        )}
+                        nameOf={nameOf}
+                    />
+                </p>
+            )}
             {resultingAuthorities.size > 0 && !willAdministerUsers && (
                 <div className={styles.field}>
                     <NoticeBox

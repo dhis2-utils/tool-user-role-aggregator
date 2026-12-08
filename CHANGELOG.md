@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.2.0] - 2026-12-08
+
+### Upgrading
+
+- The tool now needs DHIS2 2.41 or later. On DHIS2 2.40, keep version 1.1.0.
+
+### Changed
+
+- **Update existing role** adds the new authorities to the role and leaves everything else as it is. Before, it saved the whole role, so a change that another administrator made at the same time could be lost.
+- **Create new role** shows how many authorities the new role will have, and lists them. **Update existing role** shows the authorities that will be added, and cannot be submitted when the chosen roles add nothing new.
+- **Cannot manage roles** lists the roles that miss the fewest authorities first.
+- The report headings are now **Can manage roles** and **Cannot manage roles**.
+- The app shows HISP Centre - University of Oslo as its author in App Management.
+
+### Fixed
+
+- The access checks no longer list the checked roles themselves under **Can manage roles** when the system does not let users grant their own user roles. DHIS2 refuses to give such a role, and that setting is off in a new database. The report now shows these roles under **Cannot manage roles**, with the reason.
+- **Create new role** no longer fails when many roles are chosen. The generated description is shortened to the 255 characters that DHIS2 accepts. A role name longer than 230 characters is rejected in the form.
+- **Update existing role** lists only user admin roles whose authorities you hold. Before, it also listed roles that DHIS2 refuses to save for a user without the ALL authority.
+
 ## [1.1.0] - 2026-10-23
 
 ### Changed

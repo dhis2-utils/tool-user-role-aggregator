@@ -5,14 +5,17 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-10-23T09:29:31.590Z\n"
-"PO-Revision-Date: 2026-10-23T09:29:31.591Z\n"
+"POT-Creation-Date: 2026-12-08T11:52:40.933Z\n"
+"PO-Revision-Date: 2026-12-08T11:52:40.934Z\n"
+
+msgid "show {{n}} more"
+msgstr "show {{n}} more"
 
 msgid "missing {{n}}"
 msgstr "missing {{n}}"
 
-msgid "show {{n}} more"
-msgstr "show {{n}} more"
+msgid "Error loading data"
+msgstr "Error loading data"
 
 msgid "Roles: {{roles}} · Authorities: {{authorities}} combined"
 msgstr "Roles: {{roles}} · Authorities: {{authorities}} combined"
@@ -44,20 +47,20 @@ msgstr ""
 "Whether a given user falls inside those groups depends on user-group "
 "configuration, which this tool does not evaluate."
 
-msgid "Can manage ({{n}})"
-msgstr "Can manage ({{n}})"
+msgid "Can manage roles ({{n}})"
+msgstr "Can manage roles ({{n}})"
 
 msgid "No user roles can be managed."
 msgstr "No user roles can be managed."
 
-msgid "Cannot manage ({{n}})"
-msgstr "Cannot manage ({{n}})"
+msgid "Cannot manage roles ({{n}})"
+msgstr "Cannot manage roles ({{n}})"
+
+msgid "own role, and this system does not let users grant roles they hold"
+msgstr "own role, and this system does not let users grant roles they hold"
 
 msgid "All user roles can be managed."
 msgstr "All user roles can be managed."
-
-msgid "Error loading data"
-msgstr "Error loading data"
 
 msgid "Missing permissions"
 msgstr "Missing permissions"
@@ -174,11 +177,17 @@ msgstr "Search failed"
 msgid "Role name is required"
 msgstr "Role name is required"
 
+msgid "Role name can have at most {{max}} characters"
+msgstr "Role name can have at most {{max}} characters"
+
 msgid "Select at least one role to manage or one additional authority"
 msgstr "Select at least one role to manage or one additional authority"
 
 msgid "Admin role for managing users with roles: {{roles}}"
 msgstr "Admin role for managing users with roles: {{roles}}"
+
+msgid "Admin role for managing users with roles: {{roles}} and {{hidden}} more"
+msgstr "Admin role for managing users with roles: {{roles}} and {{hidden}} more"
 
 msgid "Role name"
 msgstr "Role name"
@@ -194,6 +203,9 @@ msgstr "Additional authorities"
 
 msgid "Only authorities you hold yourself are listed."
 msgstr "Only authorities you hold yourself are listed."
+
+msgid "The new role will have {{n}} authorities"
+msgstr "The new role will have {{n}} authorities"
 
 msgid "This role cannot administer users"
 msgstr "This role cannot administer users"
@@ -248,6 +260,9 @@ msgstr ""
 "There are no user admin roles to update. Use \"Create new role\" to create "
 "one."
 
+msgid "Only user admin roles whose authorities you hold yourself are listed."
+msgstr "Only user admin roles whose authorities you hold yourself are listed."
+
 msgid "Existing user admin role"
 msgstr "Existing user admin role"
 
@@ -262,6 +277,12 @@ msgstr "The authorities of the selected roles will be added to {{role}}"
 
 msgid "Only roles whose authorities you hold yourself are listed."
 msgstr "Only roles whose authorities you hold yourself are listed."
+
+msgid "{{n}} authorities will be added to {{role}}"
+msgstr "{{n}} authorities will be added to {{role}}"
+
+msgid "The selected roles add no authorities that this role does not already have."
+msgstr "The selected roles add no authorities that this role does not already have."
 
 msgid "Add authorities to role"
 msgstr "Add authorities to role"

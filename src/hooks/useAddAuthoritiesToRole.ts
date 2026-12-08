@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchRoleAuthorities } from './fetchRoleAuthorities'
 import { mutationErrorMessage } from './mutationErrorMessage'
 import { userRolesQueryKey } from './useUserRoles'
+import { newAuthorities } from '@/domain/userRole'
 
 export interface AddAuthoritiesPayload {
     roleId: string
@@ -19,9 +20,10 @@ interface UseAddAuthoritiesToRoleOptions {
 
 /**
  * Adds the authorities of the given source roles to an existing user
- * role. Both the target role (with its owner fields, so the PUT contains
- * the complete object) and the source roles' authorities are fetched at
- * submit time, so the merge is based on fresh data.
+ * role. The source roles' authorities and the target's current
+ * authorities are fetched at submit time. The change is a JSON Patch that
+ * only appends authorities, so an edit someone else saves to the role in
+ * the meantime is kept (checked on 2.41–2.43; DHIS2 ignores a duplicate).
  */
 export const useAddAuthoritiesToRole = ({
     heldAuthorities,
@@ -51,30 +53,33 @@ export const useAddAuthoritiesToRole = ({
         AddAuthoritiesPayload
     >(
         async ({ roleId, roleIdsToAdd }) => {
-            const [{ userRole }, authoritiesToAdd] = await Promise.all([
+            const [{ userRole }, sourceAuthorities] = await Promise.all([
                 dataEngine.query({
                     userRole: {
                         resource: 'userRoles',
                         id: roleId,
-                        params: { fields: ':owner' },
+                        params: { fields: 'authorities' },
                     },
                 }) as Promise<{ userRole: { authorities?: string[] } }>,
                 fetchRoleAuthorities(dataEngine, roleIdsToAdd, heldAuthorities),
             ])
 
-            const mergedAuthorities = new Set([
-                ...(userRole.authorities ?? []),
-                ...authoritiesToAdd,
-            ])
-
+            const added = newAuthorities(
+                userRole.authorities ?? [],
+                sourceAuthorities
+            )
+            if (added.length === 0) {
+                return null
+            }
             return dataEngine.mutate({
                 resource: 'userRoles',
                 id: roleId,
-                type: 'update',
-                data: {
-                    ...userRole,
-                    authorities: [...mergedAuthorities],
-                },
+                type: 'json-patch',
+                data: added.map((authority) => ({
+                    op: 'add',
+                    path: '/authorities/-',
+                    value: authority,
+                })),
             })
         },
         {

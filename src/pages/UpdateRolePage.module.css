@@ -63,3 +63,10 @@
     align-items: center;
     min-block-size: 300px;
 }
+
+.preview {
+    max-inline-size: 80ch;
+    margin: 0 0 var(--spacers-dp16) 0;
+    font-size: 14px;
+    color: var(--colors-grey800);
+}

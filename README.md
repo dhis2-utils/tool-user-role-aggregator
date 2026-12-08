@@ -11,7 +11,7 @@ The tool checks which user roles a combination of roles, or a user, can manage, 
 
 ## Supported DHIS2 versions
 
-DHIS2 2.40 and later (`minDHIS2Version` in `d2.config.js`). The e2e suite runs on the last three DHIS2 majors.
+DHIS2 2.41 and later (`minDHIS2Version` in `d2.config.js`). The e2e suite runs on the last three DHIS2 majors.
 
 ## Prerequisites
 

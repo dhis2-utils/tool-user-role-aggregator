@@ -8,7 +8,7 @@ interface AuthoritiesResponse {
 /**
  * All authorities known to the system. The endpoint is not paged and
  * returns `{ systemAuthorities: [{ id, name }] }` on all supported
- * DHIS2 versions (2.40+).
+ * DHIS2 versions (2.41+).
  */
 export const useSystemAuthorities = () => {
     const { data, isLoading, error } = useApiDataQuery<AuthoritiesResponse>({
