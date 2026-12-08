@@ -22,7 +22,7 @@ interface SidenavLinkProps {
     to: string
     label: string
     end?: boolean
-    LinkComponent?: React.ComponentType<{
+    LinkComponent: React.ComponentType<{
         to: string
         end?: boolean
         [key: string]: unknown
@@ -36,12 +36,8 @@ export const SidenavLink = ({
     LinkComponent,
 }: SidenavLinkProps) => (
     <li className={styles.sidenavLink}>
-        {LinkComponent ? (
-            <LinkComponent to={to} end={end}>
-                {label}
-            </LinkComponent>
-        ) : (
-            <a href={to}>{label}</a>
-        )}
+        <LinkComponent to={to} end={end}>
+            {label}
+        </LinkComponent>
     </li>
 )

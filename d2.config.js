@@ -6,7 +6,7 @@ const config = {
     description:
         'Checks which user roles a user administrator can manage, and creates or extends roles for user administrators.',
     author: { name: 'HISP Centre - University of Oslo' },
-    minDHIS2Version: '2.40',
+    minDHIS2Version: '2.41',
 
     entryPoints: {
         app: './src/App.tsx',

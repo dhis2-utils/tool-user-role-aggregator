@@ -11,6 +11,7 @@ uninstalls the app. It writes $RESULTS_DIR/results.json (TESTING.md).
 import contextlib
 import json
 import os
+import re
 import secrets
 import sys
 import time
@@ -32,6 +33,7 @@ from app_ui import (
     NAV_CREATE,
     NAV_LOOKUP,
     NAV_UPDATE,
+    PREVIEW,
     UPDATE_HEADING,
     Session,
 )
@@ -62,6 +64,8 @@ SPECIAL_NAME_SUFFIX = "Maps & Reports / <PNC>"
 GRANT_OWN_ROLES_SETTING = "keyCanGrantOwnUserAuthorityGroups"
 # The server's limit on a user role description.
 DESCRIPTION_MAX_LENGTH = 255
+# "missing 3: ..." in a Cannot manage entry.
+MISSING_COUNT = re.compile(r"\bmissing (\d+):")
 
 
 def env(name, required=True):
@@ -279,6 +283,13 @@ class Run:
         session.frame().locator('input[type="text"]').first.fill(role_name)
         session.transfer_pick(0, self.seed["clerk"]["name"])
         session.transfer_pick(0, self.seed["mapper"]["name"])
+        expected_count = len(set(CLERK) | set(MAPPER) | DEFAULT_AUTHORITIES)
+        preview = session.text_of(PREVIEW)
+        r.check(
+            "create-preview",
+            f"The new role will have {expected_count} authorities" in preview,
+            f"preview={preview!r}",
+        )
         session.click_button("Create role")
         alert = session.wait_for_alert("created successfully")
         r.check("create-role-succeeds", alert is not None, f"alerts={session.alerts()}")
@@ -342,16 +353,34 @@ class Run:
         )
         session.select_option(role_name)
         session.transfer_pick(0, self.seed["analyst"]["name"])
+        preview = session.text_of(PREVIEW)
+        r.check("update-preview", f"{len(ANALYST)} authorities will be added" in preview, f"preview={preview!r}")
+        # Another administrator edits the role after the page loaded. The
+        # update must keep that edit (it appends authorities only).
+        elsewhere = f"Changed elsewhere {self.run_id}"
+        self.edit_elsewhere(role_id, elsewhere, LATE_AUTHORITY)
         session.click_button("Add authorities to role")
         alert = session.wait_for_alert("updated successfully")
         r.check("update-role-succeeds", alert is not None, f"alerts={session.alerts()}")
         role = self.api.role(role_id)
         got = set(role.get("authorities") or [])
-        expected = set(CLERK) | set(MAPPER) | set(ANALYST) | DEFAULT_AUTHORITIES
+        expected = set(CLERK) | set(MAPPER) | set(ANALYST) | DEFAULT_AUTHORITIES | {LATE_AUTHORITY}
         r.check("update-role-authorities", got == expected, f"got={sorted(got)} expected={sorted(expected)}")
-        r.check("update-role-keeps-fields", role.get("name") == role_name and bool(role.get("description")))
+        r.check(
+            "update-role-keeps-concurrent-edit",
+            role.get("name") == role_name and role.get("description") == elsewhere,
+            f"name={role.get('name')!r} description={role.get('description')!r}",
+        )
         # Read without a reload: proves the role list was refetched.
         self.check_can_manage(session, role_name, "superuser-check-after-update", "analyst")
+
+    def edit_elsewhere(self, uid, description, authority):
+        role = self.api.get(f"/api/userRoles/{uid}?fields=:owner")
+        role["description"] = description
+        role["authorities"] = sorted(set(role["authorities"]) | {authority})
+        status, body = self.api.request("PUT", f"/api/userRoles/{uid}", role)
+        if status != 200:
+            raise ApiError(f"PUT userRoles/{uid} returned {status}: {str(body)[:200]}")
 
     def url_sync_steps(self, session):
         major = int(self.server_version.split(".")[1])
@@ -452,6 +481,13 @@ class Run:
             return
         listed = session.list_items(CAN_MANAGE_LIST)
         self.results.check(test_id, listed == expected, f"shown={listed} expected={expected}")
+        # Closest first: the "missing N" counts must not decrease. Own roles
+        # have no count and miss nothing.
+        counts = [
+            int(match.group(1)) if (match := MISSING_COUNT.search(item)) else 0
+            for item in session.list_items_in_order(CANNOT_MANAGE_LIST)
+        ]
+        self.results.check(f"{test_id}-closest-first", counts == sorted(counts) and len(counts) > 1, f"counts={counts}")
 
     def lookup_user(self, session):
         r = self.results

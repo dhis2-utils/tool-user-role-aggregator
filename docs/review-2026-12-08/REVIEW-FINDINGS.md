@@ -2,23 +2,23 @@
 
 Scope: code review, security review, UX review, conformance with [reference-tool-conventions](https://github.com/dhis2-utils/reference-tool-conventions) (including Ultracite), and functional tests on DHIS2 2.40, 2.41, 2.42 and 2.43. Reviewed at commit `fa23194` (version 1.1.0). Functional results are in [UI-TEST-RESULTS.md](UI-TEST-RESULTS.md).
 
-The two HIGH findings and M1 are fixed on this branch. The fixes are verified end to end on all four versions. The other findings are recommendations and are not implemented.
+The two HIGH findings and M1 are fixed on this branch and verified end to end on 2.40–2.43. A follow-up on the same branch fixes M3, M5, L3 and L4, and raises the minimum DHIS2 version to 2.41 (see "Follow-up" at the end). M4 is out of scope: the core Users app already flags obsolete authorities.
 
 ## Summary
 
-| ID  | Severity | Finding                                                                   | Status      |
-| --- | -------- | ------------------------------------------------------------------------- | ----------- |
-| H1  | HIGH     | The access checks ignore the rule that users cannot grant their own roles | Fixed       |
-| H2  | HIGH     | Create fails when the generated description passes 255 characters         | Fixed       |
-| M1  | MEDIUM   | Update offers roles that DHIS2 2.41+ refuses to save                      | Fixed       |
-| M2  | MEDIUM   | The e2e oracle copied the app's rule instead of asking the server         | Fixed       |
-| M3  | MEDIUM   | Update replaces the whole role object (lost-update race)                  | Recommended |
-| M4  | MEDIUM   | Obsolete authorities block management but are not explained               | Recommended |
-| M5  | MEDIUM   | No preview of the authorities a create or update grants                   | Recommended |
-| L1  | LOW      | No author in the manifest (NAMING.md)                                     | Fixed       |
-| L2  | LOW      | Workflow comments differ from the templates                               | Fixed       |
-| L3  | LOW      | Dead code                                                                 | Recommended |
-| L4  | LOW      | **Cannot manage** is sorted by name, not by how close a role is           | Recommended |
+| ID  | Severity | Finding                                                                   | Status            |
+| --- | -------- | ------------------------------------------------------------------------- | ----------------- |
+| H1  | HIGH     | The access checks ignore the rule that users cannot grant their own roles | Fixed             |
+| H2  | HIGH     | Create fails when the generated description passes 255 characters         | Fixed             |
+| M1  | MEDIUM   | Update offers roles that DHIS2 2.41+ refuses to save                      | Fixed             |
+| M2  | MEDIUM   | The e2e oracle copied the app's rule instead of asking the server         | Fixed             |
+| M3  | MEDIUM   | Update replaces the whole role object (lost-update race)                  | Fixed (follow-up) |
+| M4  | MEDIUM   | Obsolete authorities block management but are not explained               | Out of scope      |
+| M5  | MEDIUM   | No preview of the authorities a create or update grants                   | Fixed (follow-up) |
+| L1  | LOW      | No author in the manifest (NAMING.md)                                     | Fixed             |
+| L2  | LOW      | Workflow comments differ from the templates                               | Fixed             |
+| L3  | LOW      | Dead code                                                                 | Fixed (follow-up) |
+| L4  | LOW      | **Cannot manage** is sorted by name, not by how close a role is           | Fixed (follow-up) |
 
 ## HIGH
 
@@ -103,3 +103,13 @@ The lint check catches real problems: a deliberate `any`, `debugger` and non-nul
 
 - "The update PUT fails with 500": a probe script error (the payload was JSON-encoded twice), not the app. The app's update succeeds on all versions.
 - "Editing a role you hold is refused when users cannot grant their own roles": not so. The setting applies to assigning roles to users, not to editing roles (verified 2.41–2.43).
+
+## Follow-up
+
+- **Supported versions.** `minDHIS2Version` is now 2.41, the oldest DHIS2 version in support. This also removes the 2.40 core behaviour described under Security.
+- **M3.** Update sends a JSON Patch that only appends the new authorities. Checked on 2.41.11, 2.42.7.1 and 2.43.3 as a user without ALL, re-reading the role each time: authorities added, name, description and sharing kept; a duplicate is ignored; an edit saved by someone else in the meantime is kept; an authority the user lacks is refused (409) and the role is unchanged. The e2e test `update-role-keeps-concurrent-edit` covers the concurrent edit through the app.
+- **M5.** Create shows "The new role will have N authorities" with the list; Update shows "N authorities will be added to …", and the button is disabled when nothing new would be added. Tests: `create-preview`, `update-preview`.
+- **L3.** Removed the unused `<a>` fallback in `SidenavLink` and `types/global.d.ts`.
+- **L4.** **Cannot manage** lists the roles that miss the fewest authorities first. Tests: unit test, and `manager-combination-admin-closest-first`.
+
+e2e after the follow-up: 2.41.11 (Sierra Leone) 48 pass, 1 skip; 2.42.7.1 (Sierra Leone) 49 pass; 2.43.3 (Laos) 49 pass.

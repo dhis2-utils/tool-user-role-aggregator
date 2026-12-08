@@ -1,6 +1,7 @@
 import i18n from '@dhis2/d2-i18n'
-import { Button, CircularLoader, NoticeBox } from '@dhis2/ui'
-import React, { useMemo, useState } from 'react'
+import { CircularLoader, NoticeBox } from '@dhis2/ui'
+import React, { useMemo } from 'react'
+import { AuthorityList, useAuthorityNames } from './AuthorityList'
 import styles from './ManageabilityReport.module.css'
 import {
     AUTHORITY_USER_ADD,
@@ -11,8 +12,6 @@ import {
 import { useCanGrantOwnRoles } from '@/hooks/useCanGrantOwnRoles'
 import type { SystemAuthority, UserRole } from '@/types/userRole'
 import { AUTHORITY_ALL } from '@/types/userRole'
-
-const MISSING_PREVIEW_COUNT = 5
 
 /**
  * Which authority lets this set administer users, for the verdict line.
@@ -43,24 +42,13 @@ const MissingAuthorities = ({
 }: {
     missing: string[]
     nameOf: (id: string) => string
-}) => {
-    const [expanded, setExpanded] = useState(false)
-    const shown = expanded ? missing : missing.slice(0, MISSING_PREVIEW_COUNT)
-    const hidden = missing.length - shown.length
-
-    return (
-        <span className={styles.missing}>
-            {i18n.t('missing {{n}}', { n: missing.length })}
-            {': '}
-            {shown.map((id) => nameOf(id)).join(', ')}
-            {hidden > 0 && !expanded && (
-                <Button small secondary onClick={() => setExpanded(true)}>
-                    {i18n.t('show {{n}} more', { n: hidden })}
-                </Button>
-            )}
-        </span>
-    )
-}
+}) => (
+    <span className={styles.missing}>
+        {i18n.t('missing {{n}}', { n: missing.length })}
+        {': '}
+        <AuthorityList ids={missing} nameOf={nameOf} />
+    </span>
+)
 
 export const ManageabilityReport = ({
     authorities,
@@ -78,10 +66,7 @@ export const ManageabilityReport = ({
             ),
         [authorities, allRoles, roleIds, canGrantOwnRoles]
     )
-    const nameOf = useMemo(() => {
-        const names = new Map(systemAuthorities.map((a) => [a.id, a.name]))
-        return (id: string) => names.get(id) ?? id
-    }, [systemAuthorities])
+    const nameOf = useAuthorityNames(systemAuthorities)
 
     const grantedBy = administeringAuthority(authorities)
 

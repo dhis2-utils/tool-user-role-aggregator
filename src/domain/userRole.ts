@@ -82,6 +82,17 @@ export const ungrantableAuthorities = (
         .filter((authority) => !canGrantAuthority(heldAuthorities, authority))
         .sort((a, b) => a.localeCompare(b))
 
+/** The authorities in `adding` that `current` does not have yet, sorted. */
+export const newAuthorities = (
+    current: Iterable<string>,
+    adding: Iterable<string>
+): string[] => {
+    const have = new Set(current)
+    return [...new Set(adding)]
+        .filter((authority) => !have.has(authority))
+        .sort((a, b) => a.localeCompare(b))
+}
+
 /** Union of the authorities of every given role. */
 export const aggregateAuthorities = (roles: UserRole[]): Set<string> =>
     new Set(roles.flatMap((role) => role.authorities ?? []))
@@ -169,6 +180,9 @@ export const manageabilityReport = (
             })
         }
     }
+    // Closest first: a role missing one authority is the easiest to bring
+    // within reach. Ties keep the incoming (name) order; sort is stable.
+    blocked.sort((a, b) => a.missing.length - b.missing.length)
     return { canAdminister, limitedToManagedGroups, manageable, blocked }
 }
 

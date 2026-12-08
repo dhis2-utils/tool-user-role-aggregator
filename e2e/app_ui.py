@@ -17,6 +17,7 @@ ALERTBAR = '[data-test="dhis2-uicore-alertbar"]'
 LOADER = '[data-test="dhis2-uicore-circularloader"]'
 CAN_MANAGE_LIST = '[data-test="can-manage-list"] li'
 CANNOT_MANAGE_LIST = '[data-test="cannot-manage-list"] li'
+PREVIEW = '[data-test="authority-preview"]'
 
 CHECK_HEADING = "Check what a role combination can manage"
 CREATE_HEADING = "Create new user admin role"
@@ -158,4 +159,16 @@ class Session:
         return self.frame().locator(ALERTBAR).all_inner_texts()
 
     def list_items(self, selector):
-        return sorted(text.strip() for text in self.frame().locator(selector).all_inner_texts())
+        return sorted(self.list_items_in_order(selector))
+
+    def list_items_in_order(self, selector):
+        return [text.strip() for text in self.frame().locator(selector).all_inner_texts()]
+
+    def text_of(self, selector, timeout_ms=10000):
+        """Inner text of the first match, or "" if none appears in time."""
+        locator = self.frame().locator(selector).first
+        try:
+            locator.wait_for(timeout=timeout_ms)
+        except PlaywrightTimeoutError:
+            return ""
+        return locator.inner_text()

@@ -5,14 +5,14 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-08T10:36:16.804Z\n"
-"PO-Revision-Date: 2026-12-08T10:36:16.804Z\n"
-
-msgid "missing {{n}}"
-msgstr "missing {{n}}"
+"POT-Creation-Date: 2026-12-08T11:29:22.880Z\n"
+"PO-Revision-Date: 2026-12-08T11:29:22.880Z\n"
 
 msgid "show {{n}} more"
 msgstr "show {{n}} more"
+
+msgid "missing {{n}}"
+msgstr "missing {{n}}"
 
 msgid "Error loading data"
 msgstr "Error loading data"
@@ -204,6 +204,9 @@ msgstr "Additional authorities"
 msgid "Only authorities you hold yourself are listed."
 msgstr "Only authorities you hold yourself are listed."
 
+msgid "The new role will have {{n}} authorities"
+msgstr "The new role will have {{n}} authorities"
+
 msgid "This role cannot administer users"
 msgstr "This role cannot administer users"
 
@@ -274,6 +277,12 @@ msgstr "The authorities of the selected roles will be added to {{role}}"
 
 msgid "Only roles whose authorities you hold yourself are listed."
 msgstr "Only roles whose authorities you hold yourself are listed."
+
+msgid "{{n}} authorities will be added to {{role}}"
+msgstr "{{n}} authorities will be added to {{role}}"
+
+msgid "The selected roles add no authorities that this role does not already have."
+msgstr "The selected roles add no authorities that this role does not already have."
 
 msgid "Add authorities to role"
 msgstr "Add authorities to role"

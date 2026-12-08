@@ -12,6 +12,7 @@ import React, { useMemo } from 'react'
 import { useForm, Controller, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import styles from './CreateRolePage.module.css'
+import { AuthorityList, useAuthorityNames } from '@/components/AuthorityList'
 import {
     canAdministerUsers,
     canGrantAuthority,
@@ -105,6 +106,7 @@ const CreateRoleForm = ({
         return new Set([...(watchedAuthorities ?? []), ...fromRoles])
     }, [manageableRoles, watchedRoles, watchedAuthorities])
     const willAdministerUsers = canAdministerUsers(resultingAuthorities)
+    const nameOf = useAuthorityNames(systemAuthorities)
 
     const onSubmit = (values: FormValues) => {
         const selectedRoles = manageableRoles.filter((role) =>
@@ -230,6 +232,21 @@ const CreateRoleForm = ({
                     </div>
                 )}
             />
+            {resultingAuthorities.size > 0 && (
+                <p className={styles.preview} data-test="authority-preview">
+                    <strong>
+                        {i18n.t('The new role will have {{n}} authorities', {
+                            n: resultingAuthorities.size,
+                        })}
+                    </strong>{' '}
+                    <AuthorityList
+                        ids={[...resultingAuthorities].sort((a, b) =>
+                            nameOf(a).localeCompare(nameOf(b))
+                        )}
+                        nameOf={nameOf}
+                    />
+                </p>
+            )}
             {resultingAuthorities.size > 0 && !willAdministerUsers && (
                 <div className={styles.field}>
                     <NoticeBox

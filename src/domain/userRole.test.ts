@@ -9,6 +9,7 @@ import {
     isUserAdminRole,
     manageabilityReport,
     missingAuthorities,
+    newAuthorities,
     ungrantableAuthorities,
     ungrantableOwnRoleIds,
 } from './userRole'
@@ -213,6 +214,25 @@ describe('manageabilityReport', () => {
         expect(lenient.manageable).toEqual([admin, clerk])
     })
 
+    it('lists blocked roles with the fewest missing authorities first', () => {
+        const far = named('a-far', ['F_X', 'F_Y', 'F_Z'])
+        const near = named('b-near', ['F_X'])
+        const middle = named('c-middle', ['F_X', 'F_Y'])
+        const tie = named('d-near', ['F_Y'])
+        const report = manageabilityReport(new Set(['F_USER_ADD']), [
+            far,
+            near,
+            middle,
+            tie,
+        ])
+        expect(report.blocked.map((blocked) => blocked.role.id)).toEqual([
+            'b-near',
+            'd-near',
+            'c-middle',
+            'a-far',
+        ])
+    })
+
     it('flags a set limited to managed groups', () => {
         const limited = manageabilityReport(
             new Set(['F_USER_ADD_WITHIN_MANAGED_GROUP']),
@@ -257,6 +277,19 @@ describe('ungrantableAuthorities', () => {
         expect(ungrantableAuthorities(held, [AUTHORITY_ALL])).toEqual([
             AUTHORITY_ALL,
         ])
+    })
+})
+
+describe('newAuthorities', () => {
+    it('returns the added authorities the role lacks, sorted and deduplicated', () => {
+        expect(newAuthorities(['F_A'], ['F_C', 'F_A', 'F_B', 'F_C'])).toEqual([
+            'F_B',
+            'F_C',
+        ])
+    })
+
+    it('returns nothing when the role has them all', () => {
+        expect(newAuthorities(['F_A', 'F_B'], ['F_B'])).toEqual([])
     })
 })
 
